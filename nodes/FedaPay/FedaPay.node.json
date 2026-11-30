@@ -1,0 +1,18 @@
+{
+	"node": "n8n-nodes-fedapay.fedaPay",
+	"nodeVersion": "1.0",
+	"codexVersion": "1.0",
+	"categories": ["Finance & Accounting", "Sales"],
+	"resources": {
+		"credentialDocumentation": [
+			{
+				"url": "https://github.com/tgomiyvesroland-beep/n8n-nodes-fedapay?tab=readme-ov-file#credentials"
+			}
+		],
+		"primaryDocumentation": [
+			{
+				"url": "https://github.com/tgomiyvesroland-beep/n8n-nodes-fedapay?tab=readme-ov-file"
+			}
+		]
+	}
+}
