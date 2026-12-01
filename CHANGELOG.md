@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.3
+
+- Published from GitHub Actions through npm trusted publishing (OIDC), with no stored npm token.
+
 ## 0.1.2
 
 - First version published on npm (public access, npm provenance).
