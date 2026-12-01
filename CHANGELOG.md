@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.0
+
+- **Breaking:** the FedaPay Trigger node is removed. FedaPay API keys cannot create or delete webhooks, and n8n requires webhook trigger nodes to manage their webhook automatically.
+- New **Webhook Event → Verify** operation in the FedaPay node. Use it after n8n's Webhook node (Raw Body on): it checks the FedaPay signature, refuses replayed events older than 5 minutes, and keeps only the selected events.
+- To migrate a workflow that used the FedaPay Trigger: replace it with a Webhook node (POST, Raw Body on) followed by FedaPay → Webhook Event → Verify, then update the webhook URL in your FedaPay dashboard.
+
 ## 0.1.3
 
 - Published from GitHub Actions through npm trusted publishing (OIDC), with no stored npm token.

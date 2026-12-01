@@ -9,7 +9,7 @@ FedaPay is a payment platform for West and Central Africa. It lets businesses ac
 [Installation](#installation) ·
 [Operations](#operations) ·
 [Credentials](#credentials) ·
-[FedaPay Trigger](#fedapay-trigger) ·
+[Receiving payment events](#receiving-payment-events) ·
 [Compatibility](#compatibility) ·
 [Usage](#usage) ·
 [Resources](#resources) ·
@@ -35,15 +35,15 @@ Follow the [installation guide](https://docs.n8n.io/integrations/community-nodes
 
 Create supports: amount, description, currency (XOF, GNF), customer (first name, last name, email, phone number and country), callback URL, merchant reference and custom metadata.
 
+**Webhook Event**
+
+| Operation | What it does |
+|---|---|
+| **Verify** | Checks that an event received by n8n's Webhook node really comes from FedaPay, then outputs it. Keeps only the events you choose. |
+
+Events you can keep: transaction approved, declined, canceled, created, updated, transferred; customer created, updated, deleted; or any event (`*`).
+
 The node also works as a tool for n8n AI Agents.
-
-### FedaPay Trigger
-
-Starts a workflow when FedaPay sends an event:
-
-- Transaction approved, declined, canceled, created, updated, transferred
-- Customer created, updated, deleted
-- Or any event (`*`)
 
 ## Credentials
 
@@ -53,31 +53,33 @@ You need a FedaPay account. Create one at [fedapay.com](https://www.fedapay.com)
 2. In n8n, create a **FedaPay API** credential:
    - **Environment**: Sandbox (Test) or Live (Production). It must match your key.
    - **Secret Key**: your secret key. Never share it.
-   - **Webhook Secret**: only needed for the FedaPay Trigger (see below).
+   - **Webhook Secret**: only needed for the Webhook Event: Verify operation (see below).
 
 The node adds the `Bearer` prefix for you and picks the right API address (`sandbox-api.fedapay.com` or `api.fedapay.com`) from the environment. Hidden spaces or line breaks copied with the key are removed automatically.
 
-## FedaPay Trigger
+## Receiving payment events
 
-FedaPay API keys cannot create webhooks, so you register the webhook **once, by hand**, in your FedaPay dashboard:
+FedaPay API keys cannot create or delete webhooks, so this package has no trigger node that registers itself. You use n8n's own **Webhook** node and register its URL **once, by hand**, in your FedaPay dashboard:
 
-1. Add a **FedaPay Trigger** node to your workflow and choose the events you want.
-2. Copy its **Production URL**.
-3. In your FedaPay dashboard, open **Webhooks**, create a webhook with this URL, then reveal its **secret key**.
-4. Paste that secret in the **Webhook Secret** field of your FedaPay credential.
-5. Publish (activate) the workflow.
+1. Add a **Webhook** node: HTTP Method `POST`, then in **Options** turn on **Raw Body**.
+2. Add a **FedaPay** node after it: Resource **Webhook Event**, Operation **Verify**, and choose the events you want (for example *Transaction Approved*).
+3. Copy the **Production URL** of the Webhook node.
+4. In your FedaPay dashboard, open **Webhooks**, create a webhook with this URL, then reveal its **secret key**.
+5. Paste that secret in the **Webhook Secret** field of your FedaPay credential.
+6. Publish (activate) the workflow.
 
 Sandbox and Live use different webhooks and different secrets.
 
 ### Security
 
-Every event is checked before the workflow starts:
+Every event is checked before the rest of the workflow runs:
 
-- The `X-FEDAPAY-SIGNATURE` header must be a valid HMAC-SHA256 signature made with your webhook secret, using the same method as FedaPay's official libraries.
+- The `X-FEDAPAY-SIGNATURE` header must be a valid HMAC-SHA256 signature of the raw body, made with your webhook secret, using the same method as FedaPay's official libraries. This is why **Raw Body** must be on: the signature is checked on the exact bytes sent by FedaPay.
 - Events older than 5 minutes are refused, so an old notification cannot be replayed.
-- Unsigned or invalid events get an HTTP 401 response and do not start the workflow.
+- An invalid event stops the workflow with an error, so a fake payment never reaches the next nodes.
+- Events you did not select are verified, then dropped without error.
 
-A **Skip Signature Check** option exists for quick local tests only. Do not use it in production: anyone who knows the URL could fake a payment.
+The Webhook node answers FedaPay right away, so FedaPay does not retry valid events.
 
 ## Compatibility
 
@@ -91,7 +93,7 @@ A **Skip Signature Check** option exists for quick local tests only. Do not use 
 
 1. **FedaPay → Create**: amount `25000`, description `School fees – November`, customer phone number, merchant reference `INV-2026-0042`, *Generate Payment Link* on.
 2. Next node (WhatsApp, SMS or email): send `{{ $json.payment_url }}`.
-3. In a second workflow, **FedaPay Trigger** on *Transaction Approved*: mark the invoice as paid using `{{ $json.entity.merchant_reference }}`.
+3. In a second workflow, **Webhook** (Raw Body on) → **FedaPay → Webhook Event → Verify** on *Transaction Approved*: mark the invoice as paid using `{{ $json.entity.merchant_reference }}`.
 
 ### Phone numbers
 
@@ -115,15 +117,15 @@ See [CHANGELOG.md](CHANGELOG.md).
 
 ## En français
 
-Ce nœud permet d'utiliser **FedaPay** dans n8n : créer un paiement et son lien en une seule étape, vérifier un paiement, lister les transactions, et démarrer un workflow automatiquement quand un client paie (Mobile Money ou carte).
+Ce nœud permet d'utiliser **FedaPay** dans n8n : créer un paiement et son lien en une seule étape, vérifier un paiement, lister les transactions, et réagir automatiquement quand un client paie (Mobile Money ou carte).
 
 **Pour commencer :**
 
 1. Créez une fiche **FedaPay API** dans n8n avec votre clé secrète (`sk_sandbox_...` pour les tests).
 2. Utilisez le nœud **FedaPay → Create** pour créer un paiement, puis envoyez `{{ $json.payment_url }}` au client par WhatsApp, SMS ou e-mail.
-3. Pour être prévenu des paiements, ajoutez un **FedaPay Trigger**, créez une seule fois le webhook dans votre tableau de bord FedaPay avec l'URL de production du nœud, puis collez son secret dans la fiche FedaPay.
+3. Pour être prévenu des paiements : ajoutez un nœud **Webhook** (méthode POST, option **Raw Body** activée), puis un nœud **FedaPay → Webhook Event → Verify**. Créez une seule fois le webhook dans votre tableau de bord FedaPay avec l'URL de production du nœud Webhook, puis collez son secret dans la fiche FedaPay.
 
-Les notifications sans signature valide sont refusées automatiquement.
+Les notifications sans signature valide arrêtent le workflow : un faux paiement ne passe jamais.
 
 Développé par [Tabi Automation](https://github.com/tgomiyvesroland-beep), Côte d'Ivoire.
 

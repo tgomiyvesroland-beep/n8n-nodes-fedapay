@@ -14,6 +14,7 @@ import {
 	fedaPayApiRequest,
 	unwrapFedaPayResponse,
 } from './GenericFunctions';
+import { verifyFedaPaySignature } from './SignatureVerification';
 
 // Programmatic style is used because "Create" can chain two dependent API calls
 // (create the transaction, then generate its payment link) in a single step,
@@ -58,8 +59,32 @@ export class FedaPay implements INodeType {
 				name: 'resource',
 				type: 'options',
 				noDataExpression: true,
-				options: [{ name: 'Transaction', value: 'transaction' }],
+				options: [
+					{ name: 'Transaction', value: 'transaction' },
+					{ name: 'Webhook Event', value: 'webhookEvent' },
+				],
 				default: 'transaction',
+			},
+			{
+				displayName: 'Operation',
+				name: 'operation',
+				type: 'options',
+				noDataExpression: true,
+				displayOptions: {
+					show: {
+						resource: ['webhookEvent'],
+					},
+				},
+				options: [
+					{
+						name: 'Verify',
+						value: 'verify',
+						description:
+							'Check that an event received by a Webhook node really comes from FedaPay, then output it',
+						action: 'Verify a webhook event',
+					},
+				],
+				default: 'verify',
 			},
 			{
 				displayName: 'Operation',
@@ -251,7 +276,7 @@ export class FedaPay implements INodeType {
 						type: 'json',
 						default: '{}',
 						description:
-							'Your own data to keep with the transaction, for example {"student_id": 42}. You get it back in the FedaPay Trigger.',
+							'Your own data to keep with the transaction, for example {"student_id": 42}. You get it back in the webhook events.',
 					},
 					{
 						displayName: 'Merchant Reference',
@@ -314,6 +339,88 @@ export class FedaPay implements INodeType {
 				},
 				description: 'Max number of results to return',
 			},
+
+			// ----------------------------------------
+			//         webhookEvent: verify
+			// ----------------------------------------
+			{
+				displayName:
+					'Place a Webhook node before this one (HTTP Method: POST, Options: Raw Body on). Register its Production URL once in your FedaPay dashboard (Workbench, Webhooks), then paste the webhook secret in the "Webhook Secret" field of your FedaPay credential.',
+				name: 'verifyNotice',
+				type: 'notice',
+				default: '',
+				displayOptions: {
+					show: {
+						resource: ['webhookEvent'],
+						operation: ['verify'],
+					},
+				},
+			},
+			{
+				displayName: 'Events',
+				name: 'events',
+				type: 'multiOptions',
+				required: true,
+				default: ['transaction.approved'],
+				displayOptions: {
+					show: {
+						resource: ['webhookEvent'],
+						operation: ['verify'],
+					},
+				},
+				description:
+					'The events to keep. Other events are verified but not output, so the workflow stops there.',
+				options: [
+					{ name: '*', value: '*', description: 'Any event' },
+					{ name: 'Customer Created', value: 'customer.created' },
+					{ name: 'Customer Deleted', value: 'customer.deleted' },
+					{ name: 'Customer Updated', value: 'customer.updated' },
+					{
+						name: 'Transaction Approved',
+						value: 'transaction.approved',
+						description: 'The customer has paid',
+					},
+					{ name: 'Transaction Canceled', value: 'transaction.canceled' },
+					{ name: 'Transaction Created', value: 'transaction.created' },
+					{
+						name: 'Transaction Declined',
+						value: 'transaction.declined',
+						description: 'The payment failed',
+					},
+					{ name: 'Transaction Transferred', value: 'transaction.transferred' },
+					{ name: 'Transaction Updated', value: 'transaction.updated' },
+				],
+			},
+			{
+				displayName: 'Signature',
+				name: 'signature',
+				type: 'string',
+				required: true,
+				default: '={{ $json.headers["x-fedapay-signature"] }}',
+				displayOptions: {
+					show: {
+						resource: ['webhookEvent'],
+						operation: ['verify'],
+					},
+				},
+				description:
+					'Value of the X-FEDAPAY-SIGNATURE header sent by FedaPay. The default reads it from the Webhook node output.',
+			},
+			{
+				displayName: 'Raw Body Field',
+				name: 'binaryPropertyName',
+				type: 'string',
+				required: true,
+				default: 'data',
+				displayOptions: {
+					show: {
+						resource: ['webhookEvent'],
+						operation: ['verify'],
+					},
+				},
+				description:
+					'Name of the binary field holding the raw request body. The Webhook node uses "data" when Raw Body is on.',
+			},
 		],
 	};
 
@@ -325,6 +432,14 @@ export class FedaPay implements INodeType {
 			try {
 				const resource = this.getNodeParameter('resource', i) as string;
 				const operation = this.getNodeParameter('operation', i) as string;
+
+				if (resource === 'webhookEvent' && operation === 'verify') {
+					const event = await verifyWebhookEvent.call(this, i);
+					if (event !== undefined) {
+						returnData.push({ json: event, pairedItem: { item: i } });
+					}
+					continue;
+				}
 
 				if (resource !== 'transaction') {
 					throw new NodeOperationError(this.getNode(), `Unknown resource: ${resource}`, {
@@ -402,6 +517,67 @@ export class FedaPay implements INodeType {
 
 		return [returnData];
 	}
+}
+
+/**
+ * FedaPay API keys cannot create or delete webhooks (the /v1/webhooks endpoints answer
+ * "authentication error" to a secret key), so this package has no webhook trigger.
+ * Events are received by n8n's own Webhook node and checked here instead.
+ * Returns the event, or undefined when it is not one of the selected events.
+ */
+async function verifyWebhookEvent(
+	this: IExecuteFunctions,
+	i: number,
+): Promise<IDataObject | undefined> {
+	const credentials = await this.getCredentials('fedaPayApi');
+	const secret = ((credentials.webhookSecret as string | undefined) ?? '').trim();
+	if (secret === '') {
+		throw new NodeOperationError(
+			this.getNode(),
+			'The Webhook Secret is missing in the FedaPay credential',
+			{
+				itemIndex: i,
+				description:
+					'Copy the secret of your webhook from the FedaPay dashboard (Workbench, Webhooks) into the credential.',
+			},
+		);
+	}
+
+	const binaryPropertyName = this.getNodeParameter('binaryPropertyName', i) as string;
+	const item = this.getInputData()[i];
+	if (item.binary?.[binaryPropertyName] === undefined) {
+		throw new NodeOperationError(this.getNode(), 'The raw body of the request was not found', {
+			itemIndex: i,
+			description: `Turn on "Raw Body" in the options of the Webhook node, or check the Raw Body Field name (currently "${binaryPropertyName}").`,
+		});
+	}
+	const rawBody = (await this.helpers.getBinaryDataBuffer(i, binaryPropertyName)).toString('utf8');
+
+	const signature = this.getNodeParameter('signature', i, '') as string;
+	const check = verifyFedaPaySignature(rawBody, signature, secret);
+	if (!check.valid) {
+		throw new NodeOperationError(this.getNode(), `Invalid FedaPay signature (${check.reason})`, {
+			itemIndex: i,
+			description:
+				'This event may not come from FedaPay. Also check that the Webhook Secret matches this webhook and its environment (Sandbox or Live).',
+		});
+	}
+
+	let event: IDataObject;
+	try {
+		event = JSON.parse(rawBody) as IDataObject;
+	} catch {
+		throw new NodeOperationError(this.getNode(), 'The event body is not valid JSON', {
+			itemIndex: i,
+		});
+	}
+
+	const events = this.getNodeParameter('events', i, []) as string[];
+	const eventName = typeof event.name === 'string' ? event.name : '';
+	if (!events.includes('*') && !events.includes(eventName)) {
+		return undefined;
+	}
+	return event;
 }
 
 function buildTransactionBody(this: IExecuteFunctions, i: number): IDataObject {

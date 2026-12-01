@@ -59,7 +59,7 @@ export class FedaPayApi implements ICredentialType {
 			default: '',
 			placeholder: 'wh_sandbox_...',
 			description:
-				'Only needed for the FedaPay Trigger node. Secret key of your webhook, shown in the Webhooks section of your FedaPay dashboard. Used to check that each notification really comes from FedaPay.',
+				'Only needed for the Webhook Event: Verify operation. Secret key of your webhook, shown in the Webhooks section of your FedaPay dashboard. Used to check that each notification really comes from FedaPay.',
 		},
 	];
 
