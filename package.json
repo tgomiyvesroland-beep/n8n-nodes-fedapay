@@ -1,6 +1,6 @@
 {
   "name": "n8n-nodes-fedapay",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Nœud n8n pour FedaPay : créer des transactions, générer des liens de paiement, vérifier un paiement et recevoir les confirmations (Mobile Money, carte).",
   "license": "MIT",
   "homepage": "https://github.com/tgomiyvesroland-beep/n8n-nodes-fedapay#readme",
@@ -19,7 +19,7 @@
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/tgomiyvesroland-beep/n8n-nodes-fedapay.git"
+    "url": "git+https://github.com/tgomiyvesroland-beep/n8n-nodes-fedapay.git"
   },
   "scripts": {
     "build": "n8n-node build",
@@ -53,5 +53,8 @@
   },
   "peerDependencies": {
     "n8n-workflow": "*"
+  },
+  "publishConfig": {
+    "access": "public"
   }
 }

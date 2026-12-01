@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.2
+
+- First version published on npm (public access, npm provenance).
+
 ## 0.1.1
 
 - Tested end to end against the FedaPay sandbox: create, payment link, get, get many, and the FedaPay Trigger with a real signed event (invalid signatures refused with HTTP 401).
