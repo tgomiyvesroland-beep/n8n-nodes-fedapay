@@ -1,6 +1,6 @@
 {
   "name": "n8n-nodes-fedapay",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Nœud n8n pour FedaPay : créer des transactions, générer des liens de paiement, vérifier un paiement et recevoir les confirmations (Mobile Money, carte).",
   "license": "MIT",
   "homepage": "https://github.com/tgomiyvesroland-beep/n8n-nodes-fedapay#readme",

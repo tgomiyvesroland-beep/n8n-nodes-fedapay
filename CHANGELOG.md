@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.1
+
+- The node and credential icons now use the official FedaPay symbol, shared by FedaPay for this integration.
+
 ## 0.2.0
 
 - **Breaking:** the FedaPay Trigger node is removed. FedaPay API keys cannot create or delete webhooks, and n8n requires webhook trigger nodes to manage their webhook automatically.

@@ -129,6 +129,10 @@ Les notifications sans signature valide arrêtent le workflow : un faux paiement
 
 Développé par [Tabi Automation](https://github.com/tgomiyvesroland-beep), Côte d'Ivoire.
 
+## Trademark
+
+FedaPay and the FedaPay logo belong to FedaPay. The logo is used with the official file shared by FedaPay for this integration. This is a community package made by Tabi Automation, not an official FedaPay product.
+
 ## License
 
 [MIT](LICENSE.md)
